@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Inventory Scanner</title>
+<style>
+  body {
+    background-color: #000;
+    color: #fff;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+  }
+  input, button {
+    font-size: 1.2em;
+    margin: 10px;
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: none;
+  }
+  input {
+    width: 80%;
+    text-align: center;
+  }
+  button {
+    background-color: orange;
+    color: black;
+    font-weight: bold;
+  }
+  #preview {
+    width: 100%;
+    max-width: 400px;
+    margin: 10px auto;
+    display: none;
+  }
+  #message {
+    color: lime;
+    font-weight: bold;
+    margin-top: 10px;
+  }
+</style>
+<script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body>
+
+<h1>📦 Inventory Scanner</h1>
+
+<input id="coupon" type="text" placeholder="Scrivi numero coupon e premi Invio" autofocus />
+
+<div id="reader" style="width:300px; margin:auto; display:none;"></div>
+
+<p id="message"></p>
+
+<button id="exportBtn">📤 Esporta CSV</button>
+
+<script>
+let records = [];
+
+function showMessage(text) {
+  const msg = document.getElementById('message');
+  msg.textContent = text;
+  setTimeout(() => msg.textContent = '', 1000);
+}
+
+function parsePosition(text) {
+  // Estrae solo cifre
+  const numbers = text.replace(/\D/g, '');
+  let fila = numbers.slice(0,5) || "";
+  let colonna = numbers.slice(-3) || "";
+  return { fila, colonna };
+}
+
+function saveRecord(coupon, positionText) {
+  const { fila, colonna } = parsePosition(positionText);
+  records.push({ coupon, fila, colonna });
+  showMessage('✅ Salvato!');
+}
+
+function startScanner(coupon) {
+  const readerElem = document.getElementById("reader");
+  readerElem.style.display = "block";
+
+  const html5QrCode = new Html5Qrcode("reader");
+  html5QrCode.start(
+    { facingMode: "environment" },
+    {
+      fps: 10,
+      qrbox: { width: 250, height: 250 }
+    },
+    (decodedText) => {
+      saveRecord(coupon, decodedText);
+      html5QrCode.stop().then(() => {
+        readerElem.style.display = "none";
+        document.getElementById("coupon").value = "";
+      });
+    },
+    (errorMessage) => {}
+  ).catch((err) => {
+    console.error(err);
+    showMessage("Errore fotocamera");
+  });
+}
+
+document.getElementById("coupon").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    const coupon = e.target.value.trim();
+    if (coupon !== "") {
+      startScanner(coupon);
+    }
+  }
+});
+
+document.getElementById("exportBtn").addEventListener("click", () => {
+  if (records.length === 0) {
+    alert("Nessun dato da esportare");
+    return;
+  }
+
+  const today = new Date().toISOString().split('T')[0];
+  let csvContent = "data:text/csv;charset=utf-8,";
+  csvContent += "Coupon,Fila,Colonna\n";
+  records.forEach(r => {
+    csvContent += `${r.coupon},${r.fila},${r.colonna}\n`;
+  });
+
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement("a");
+  link.setAttribute("href", encodedUri);
+  link.setAttribute("download", `inventario_${today}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+});
+</script>
+
+</body>
+</html>
